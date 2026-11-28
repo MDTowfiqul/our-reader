@@ -29,6 +29,7 @@ import {
   getFileExtFromPath,
   getSafeDOMParserMimeType,
   isSearchLink,
+  isStartLink,
   looksLikeXMLContent,
   MIME,
   normalizeOpenSearchTemplates,
@@ -447,11 +448,18 @@ export default function BrowserPage() {
   }, [state.feed]);
 
   const handleGoStart = useCallback(() => {
-    if (startURLRef.current) {
-      handleNavigate(startURLRef.current);
+    // The feed's own `rel="start"` link is the catalogue root. The URL the
+    // page was opened with is only a fallback — it points at the per-book
+    // feed when arriving from a deep link, not at the catalogue.
+    const startLink = state.feed?.links?.find(isStartLink);
+    const startURL = startLink?.href
+      ? resolveURL(startLink.href, state.baseURL)
+      : startURLRef.current;
+    if (startURL) {
+      handleNavigate(startURL);
     }
     searchTermRef.current = '';
-  }, [startURLRef, handleNavigate]);
+  }, [state.feed, state.baseURL, startURLRef, handleNavigate]);
 
   const handleSearch = useCallback(
     (queryTerm: string) => {
@@ -883,6 +891,12 @@ export default function BrowserPage() {
         Object.keys(customHeaders).length === 0 &&
         !needsNativeImageFetch(url)
       ) {
+        // Public https covers need no proxy: an <img> fetches them directly
+        // with no CORS requirement. Routing them through the upstream proxy
+        // made covers fail on some clients even though the proxy itself
+        // answers 200. Plain-http covers stay proxied — an http <img> on an
+        // https page is mixed content and would be blocked.
+        if (url.startsWith('https:')) return url;
         return needsProxy(url) ? getProxiedURL(url, true) : url;
       }
 

@@ -50,6 +50,7 @@ import {
   groupByArray,
   parseMediaType,
   isSearchLink,
+  isStartLink,
   expandOPDSSearchTemplate,
   normalizeOpenSearchTemplates,
   resolveURL,
@@ -296,6 +297,61 @@ describe('opdsUtils', () => {
         type: MIME.ATOM,
       };
       expect(isSearchLink(link)).toBe(false);
+    });
+  });
+
+  describe('isStartLink', () => {
+    it('should return true for a start link with rel as an array', () => {
+      const link: OPDSBaseLink = {
+        rel: ['start'],
+        href: 'https://example.com/opds/catalog.xml',
+        type: MIME.ATOM,
+      };
+      expect(isStartLink(link)).toBe(true);
+    });
+
+    it('should return true for a start link with rel as a string', () => {
+      const link: OPDSBaseLink = {
+        rel: 'start',
+        href: 'https://example.com/opds/catalog.xml',
+        type: MIME.ATOM,
+      };
+      expect(isStartLink(link)).toBe(true);
+    });
+
+    it('should return true when rel is an array containing "start"', () => {
+      const link: OPDSBaseLink = {
+        rel: ['self', 'start'],
+        href: 'https://example.com/opds/catalog.xml',
+        type: MIME.ATOM,
+      };
+      expect(isStartLink(link)).toBe(true);
+    });
+
+    it('should return false when rel does not include "start"', () => {
+      const link: OPDSBaseLink = {
+        rel: ['self'],
+        href: 'https://example.com/opds/catalog.xml',
+        type: MIME.ATOM,
+      };
+      expect(isStartLink(link)).toBe(false);
+    });
+
+    it('should return false when rel is undefined', () => {
+      const link: OPDSBaseLink = {
+        href: 'https://example.com/opds/catalog.xml',
+        type: MIME.ATOM,
+      };
+      expect(isStartLink(link)).toBe(false);
+    });
+
+    it('should return false when rel is an empty array', () => {
+      const link: OPDSBaseLink = {
+        rel: [],
+        href: 'https://example.com/opds/catalog.xml',
+        type: MIME.ATOM,
+      };
+      expect(isStartLink(link)).toBe(false);
     });
   });
 
