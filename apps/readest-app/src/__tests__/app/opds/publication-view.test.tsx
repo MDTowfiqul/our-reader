@@ -7,9 +7,10 @@ import { parsePublicationDocument } from '@/app/opds/utils/opdsPublication';
 import { DropdownProvider } from '@/context/DropdownContext';
 
 const navigateToReader = vi.hoisted(() => vi.fn());
+const routerPush = vi.hoisted(() => vi.fn());
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: routerPush }),
 }));
 
 vi.mock('@/hooks/useTranslation', () => ({
@@ -430,6 +431,56 @@ describe('PublicationView', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Download' }));
       expect(screen.queryByText('0')).toBeNull();
       expect(screen.queryByText('1')).toBeNull();
+    });
+  });
+
+  describe('generated cover + new-user catalogue guide (round 5)', () => {
+    const renderView = (props: { showCatalogGuideButton?: boolean } = {}) =>
+      render(
+        <DropdownProvider>
+          <PublicationView
+            publication={publication}
+            baseURL='https://calibre.example.com/opds'
+            resolveURL={(href, base) => new URL(href, base).toString()}
+            onDownload={vi.fn(async () => null)}
+            onNavigate={vi.fn()}
+            onGenerateCachedImageUrl={vi.fn(async (url: string) => url)}
+            {...props}
+          />
+        </DropdownProvider>,
+      );
+
+    it('offers a New cover button when the book advertises no cover image', () => {
+      window.localStorage.clear();
+      renderView();
+      expect(screen.getByRole('button', { name: 'New cover' })).toBeTruthy();
+    });
+
+    it('regenerating persists a per-book palette override', () => {
+      window.localStorage.clear();
+      renderView();
+      fireEvent.click(screen.getByRole('button', { name: 'New cover' }));
+      const raw = window.localStorage.getItem('our-reader:generated-cover-overrides');
+      expect(raw).toContain('Calibre Entry');
+    });
+
+    it('shows the catalogue guide button only for new users, once', () => {
+      window.localStorage.clear();
+      renderView({ showCatalogGuideButton: true });
+      const button = screen.getByRole('button', { name: 'New here? Learn how catalogues work' });
+      fireEvent.click(button);
+      expect(routerPush).toHaveBeenCalledWith('/library?opds=true&guide=true');
+      expect(
+        screen.queryByRole('button', { name: 'New here? Learn how catalogues work' }),
+      ).toBeNull();
+    });
+
+    it('hides the catalogue guide button for users who already have catalogs', () => {
+      window.localStorage.clear();
+      renderView({ showCatalogGuideButton: false });
+      expect(
+        screen.queryByRole('button', { name: 'New here? Learn how catalogues work' }),
+      ).toBeNull();
     });
   });
 });

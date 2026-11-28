@@ -1,9 +1,9 @@
 'use client';
 
 import clsx from 'clsx';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { IoPricetag } from 'react-icons/io5';
+import { IoPricetag, IoRefresh, IoClose, IoBookOutline } from 'react-icons/io5';
 import { MdArrowDropDown } from 'react-icons/md';
 import { Book } from '@/types/book';
 import { OPDSPublication, REL, SYMBOL, OPDSAcquisitionLink, OPDSStreamLink } from '@/types/opds';
@@ -23,6 +23,8 @@ import { getImportErrorMessage, ImportError } from '@/services/errors';
 import { eventDispatcher } from '@/utils/event';
 import { navigateToReader } from '@/utils/nav';
 import { CachedImage } from '@/components/CachedImage';
+import { GeneratedCover } from './GeneratedCover';
+import { getGeneratedCoverPaletteIndex, regenerateGeneratedCover } from '../utils/generatedCover';
 import { groupByArray, getOPDSNavLink, formatContributorName } from '../utils/opdsUtils';
 import { getOPDSDescriptionHtml } from '../utils/opdsContent';
 import Dropdown from '@/components/Dropdown';
@@ -50,7 +52,16 @@ interface PublicationViewProps {
   onStream?: (href: string, count: number, title: string, author: string) => void;
   onPlayAudio?: (tracks: OpdsAudioTrackLink[], title: string, author: string) => void;
   onGenerateCachedImageUrl: (url: string, cacheVersion?: string) => Promise<string>;
+  /**
+   * True for a new user (no catalogs added yet — the parent derives this
+   * from persisted settings). Shows the one-time "how catalogues work"
+   * guide button; once dismissed or opened it never nags again.
+   */
+  showCatalogGuideButton?: boolean;
 }
+
+/** localStorage flag: the new-user catalogue guide was shown and dismissed/opened. */
+const CATALOG_GUIDE_SEEN_KEY = 'our-reader:catalog-guide-seen';
 
 export function PublicationView({
   publication,
@@ -62,6 +73,7 @@ export function PublicationView({
   onStream,
   onPlayAudio,
   onGenerateCachedImageUrl,
+  showCatalogGuideButton = false,
 }: PublicationViewProps) {
   const _ = useTranslation();
   const router = useRouter();
@@ -73,6 +85,55 @@ export function PublicationView({
   // effect below resyncs.
   const [downloadedBook, setDownloadedBook] = useState<Book | null>(existingBook ?? null);
   const [progress, setProgress] = useState<number | null>(null);
+
+  // Stable id for the generated cover: seeds the palette, and keys the
+  // stored regenerate choice. Falls back to the title so books without an
+  // id still get a stable cover.
+  const bookId = useMemo(
+    () =>
+      publication.metadata?.id ??
+      publication.metadata?.identifier ??
+      publication.metadata?.title ??
+      '',
+    [publication.metadata?.id, publication.metadata?.identifier, publication.metadata?.title],
+  );
+  // Palette for the generated cover (shown when the book has no cover image
+  // or it fails to load). Seeded per book; regenerating picks a new random
+  // entry and persists it, and resyncs when the viewed publication changes.
+  const [coverPaletteIndex, setCoverPaletteIndex] = useState(() =>
+    getGeneratedCoverPaletteIndex(bookId),
+  );
+  // True once the advertised cover has failed to load: the generated cover
+  // is what the user actually sees, so the regenerate control applies.
+  const [coverFailed, setCoverFailed] = useState(false);
+  const handleCoverError = useCallback(() => setCoverFailed(true), []);
+  useEffect(() => {
+    setCoverPaletteIndex(getGeneratedCoverPaletteIndex(bookId));
+    setCoverFailed(false);
+  }, [bookId]);
+  const handleRegenerateCover = () => {
+    setCoverPaletteIndex(regenerateGeneratedCover(bookId));
+  };
+
+  // One-time new-user guide button: shown until the user opens or dismisses
+  // it once, then never again.
+  const [catalogGuideSeen, setCatalogGuideSeen] = useState(
+    () =>
+      typeof window !== 'undefined' && window.localStorage?.getItem(CATALOG_GUIDE_SEEN_KEY) === '1',
+  );
+  const dismissCatalogGuide = () => {
+    try {
+      window.localStorage?.setItem(CATALOG_GUIDE_SEEN_KEY, '1');
+    } catch {
+      // Storage unavailable — the button just shows again next time.
+    }
+    setCatalogGuideSeen(true);
+  };
+  const openCatalogGuide = () => {
+    dismissCatalogGuide();
+    router.push('/library?opds=true&guide=true');
+  };
+  const showGuideButton = showCatalogGuideButton && !catalogGuideSeen;
 
   useEffect(() => {
     // Only resync from the parent-provided existingBook; don't blow away a
@@ -302,10 +363,45 @@ export function PublicationView({
     [content, description],
   );
 
+  // Memoized so CachedImage's prop-equality check sees a stable fallback
+  // reference; regenerating produces a new element and re-renders.
+  const generatedCover = useMemo(
+    () => (
+      <GeneratedCover
+        bookId={bookId}
+        title={publication.metadata?.title || 'Untitled'}
+        author={authorNames.join(' & ') || undefined}
+        paletteIndex={coverPaletteIndex}
+      />
+    ),
+    [bookId, publication.metadata?.title, authorNames, coverPaletteIndex],
+  );
+
   return (
     <div className='flex w-full flex-col px-6 py-6'>
+      {showGuideButton && (
+        <div className='border-base-300 bg-base-200 mb-6 flex items-center gap-2 rounded-lg border px-3 py-2'>
+          <IoBookOutline className='h-5 w-5 shrink-0' aria-hidden />
+          <button
+            type='button'
+            onClick={openCatalogGuide}
+            className='min-w-0 flex-1 text-start text-sm font-medium hover:underline'
+          >
+            {_('New here? Learn how catalogues work')}
+          </button>
+          <button
+            type='button'
+            onClick={dismissCatalogGuide}
+            aria-label={_('Dismiss')}
+            title={_('Dismiss')}
+            className='hover:bg-base-300 shrink-0 rounded-md p-1'
+          >
+            <IoClose className='h-4 w-4' />
+          </button>
+        </div>
+      )}
       <div className='mb-6 flex w-full flex-row items-start gap-6 max-[320px]:flex-col'>
-        <div className='h-44 shrink-0 sm:h-56 md:h-64'>
+        <div className='flex h-44 shrink-0 flex-col gap-2 sm:h-56 md:h-64'>
           <div className='bg-base-200 relative aspect-[28/41] h-full overflow-hidden rounded-none shadow-lg'>
             <CachedImage
               src={imageUrl}
@@ -315,8 +411,24 @@ export function PublicationView({
               sizes='(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw'
               cacheVersion={publication.metadata?.updated}
               onGenerateCachedImageUrl={onGenerateCachedImageUrl}
+              fallback={generatedCover}
+              onError={handleCoverError}
             />
           </div>
+          {/* The generated cover is visible exactly when there is no cover
+              URL or the advertised cover failed to load — only then does
+              regenerating do anything the user can see. */}
+          {(!imageUrl || coverFailed) && (
+            <button
+              type='button'
+              onClick={handleRegenerateCover}
+              className='hover:bg-base-200 focus-visible:ring-base-content/15 inline-flex items-center justify-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2'
+              title={_('Pick a different generated cover')}
+            >
+              <IoRefresh className='h-3.5 w-3.5' />
+              {_('New cover')}
+            </button>
+          )}
         </div>
 
         {/* Min-height, not height: `justify-between` still pins the actions to

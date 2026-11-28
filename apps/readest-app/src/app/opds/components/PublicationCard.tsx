@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { CachedImage } from '@/components/CachedImage';
 import { OPDSPublication, REL } from '@/types/opds';
 import { formatContributorName } from '../utils/opdsUtils';
+import { GeneratedCover } from './GeneratedCover';
 
 interface PublicationCardProps {
   publication: OPDSPublication;
@@ -49,6 +50,28 @@ export function PublicationCard({
       .map(formatContributorName);
   }, [publication.metadata?.author]);
 
+  // Stable id for the generated-cover seed: the same book always gets the
+  // same palette (and a regenerated pick stored from the detail view is
+  // honoured here too).
+  const bookId =
+    publication.metadata?.id ??
+    publication.metadata?.identifier ??
+    publication.metadata?.title ??
+    '';
+
+  // Memoized so CachedImage's prop-equality check sees a stable fallback
+  // reference across parent re-renders.
+  const generatedCover = useMemo(
+    () => (
+      <GeneratedCover
+        bookId={bookId}
+        title={publication.metadata?.title || 'Untitled'}
+        author={authors?.join(' & ')}
+      />
+    ),
+    [bookId, publication.metadata?.title, authors],
+  );
+
   return (
     <div role='none' onClick={onClick} className='card cursor-pointer transition-shadow'>
       <figure className='bg-base-200 relative aspect-[28/41] overflow-hidden rounded-sm shadow-md'>
@@ -60,6 +83,7 @@ export function PublicationCard({
           sizes='(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw'
           cacheVersion={publication.metadata?.updated}
           onGenerateCachedImageUrl={onGenerateCachedImageUrl}
+          fallback={generatedCover}
         />
       </figure>
       <div className='py-3'>
