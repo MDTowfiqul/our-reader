@@ -182,6 +182,17 @@ export const isSearchLink = (link: OPDSBaseLink): boolean => {
   );
 };
 
+/**
+ * A feed-level `rel="start"` link points at the catalogue root — the feed
+ * the user entered the catalogue from. Used by the OPDS home button so it
+ * lands on the full catalogue instead of the feed the page was opened with
+ * (e.g. a deep-linked per-book feed).
+ */
+export const isStartLink = (link: OPDSBaseLink): boolean => {
+  const rels = Array.isArray(link.rel) ? link.rel : [link.rel || ''];
+  return rels.includes('start');
+};
+
 // Template variable names that conventionally carry a free-text search query.
 const SEARCH_TERM_VARS = ['query', 'searchTerms', 'q'];
 
