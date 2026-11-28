@@ -1264,6 +1264,9 @@ export default function BrowserPage() {
             resolveURL={resolveURL}
             onNavigate={handleNavigate}
             onGenerateCachedImageUrl={handleGenerateCachedImageUrl}
+            // New user = no catalogs added yet. The view itself shows the
+            // guide button at most once (localStorage flag).
+            showCatalogGuideButton={(settings.opdsCatalogs ?? []).length === 0}
           />
         )}
 

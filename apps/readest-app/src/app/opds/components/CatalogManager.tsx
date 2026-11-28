@@ -11,7 +11,7 @@ import {
   IoEye,
   IoCloudDownloadOutline,
 } from 'react-icons/io5';
-import { MdChevronRight, MdDragIndicator } from 'react-icons/md';
+import { MdDragIndicator } from 'react-icons/md';
 import {
   DndContext,
   KeyboardSensor,
@@ -49,8 +49,9 @@ import { eventDispatcher } from '@/utils/event';
 import { SectionTitle } from '@/components/settings/primitives';
 import { deleteSubscriptionState, loadSubscriptionState } from '@/services/opds';
 import type { OPDSSubscriptionState } from '@/services/opds/types';
-import { getUnaddedPopularCatalogs, validateOPDSURL } from '../utils/opdsUtils';
+import { validateOPDSURL } from '../utils/opdsUtils';
 import { FailedDownloadsDialog } from './FailedDownloadsDialog';
+import { CatalogGuide } from './CatalogGuide';
 import {
   formatCustomHeadersInput,
   hasCustomHeaders,
@@ -58,36 +59,20 @@ import {
 } from '@/utils/customHeaders';
 import ModalPortal from '@/components/ModalPortal';
 
-const POPULAR_CATALOGS: OPDSCatalog[] = [
-  {
-    id: 'gutenberg',
-    name: 'Project Gutenberg',
-    url: 'https://m.gutenberg.org/ebooks.opds/',
-    description: "World's largest collection of free ebooks",
-    icon: '🏛️',
-  },
-  {
-    id: 'standardebooks',
-    name: 'Standard Ebooks',
-    url: 'https://standardebooks.org/feeds/opds',
-    description: 'Free and liberated ebooks, carefully produced for the true book lover',
-    icon: '📚',
-  },
-  {
-    id: 'manybooks',
-    name: 'ManyBooks',
-    url: 'https://manybooks.net/opds/index.php',
-    description: 'Over 50,000 free ebooks',
-    icon: '📖',
-  },
-  {
-    id: 'unglue.it',
-    name: 'Unglue.it',
-    url: 'https://unglue.it/api/opds/',
-    description: 'Free ebooks from authors who have "unglued" their books',
-    icon: '🔓',
-  },
-];
+/**
+ * The only catalogue Our Reader ships by default: Our Boighar, the free
+ * Islamic ebook library (Bengali + English). No other catalogue is offered
+ * by default — users add anything else themselves via "Add Catalog".
+ */
+export const OUR_BOIGHAR_CATALOG: OPDSCatalog = {
+  id: 'our-boighar',
+  name: 'Our Boighar',
+  url: 'https://mdtowfiqul.github.io/our-boighar/opds/catalog.xml',
+  description: 'Free Islamic ebooks in Bengali and English',
+};
+
+/** Set once Our Boighar has been seeded, so deleting every catalogue never re-adds it. */
+const BOIGHAR_SEEDED_KEY = 'our-reader:boighar-catalog-seeded';
 
 async function validateOPDSCatalog(
   url: string,
@@ -384,11 +369,6 @@ export function CatalogManager({ inSubPage = false }: CatalogManagerProps = {}) 
   const [headerError, setHeaderError] = useState('');
   const [proxyConsentError, setProxyConsentError] = useState('');
   const [isValidating, setIsValidating] = useState(false);
-  // Only surface popular catalogs the user hasn't already added; otherwise an
-  // added entry would render in both sections and read as a duplicate (#4782).
-  const popularCatalogs = appService?.isOnlineCatalogsAccessible
-    ? getUnaddedPopularCatalogs(POPULAR_CATALOGS, catalogs)
-    : [];
   const [subscriptionStates, setSubscriptionStates] = useState<
     Record<string, OPDSSubscriptionState>
   >({});
@@ -437,9 +417,36 @@ export function CatalogManager({ inSubPage = false }: CatalogManagerProps = {}) 
   // Hydrate from settings + persist when the store mutates. Loading
   // happens once per mount; the store handles backfilling contentId
   // for legacy entries.
+  //
+  // A fresh install (no catalogs at all) is seeded with Our Boighar only —
+  // the one Islamic catalogue shipped by default. The flag keeps it a
+  // one-time seed: a user who deletes every catalogue is not re-gifted one.
   useEffect(() => {
-    void useCustomOPDSStore.getState().loadCustomOPDSCatalogs(envConfig);
-  }, [envConfig]);
+    let cancelled = false;
+    void (async () => {
+      await useCustomOPDSStore.getState().loadCustomOPDSCatalogs(envConfig);
+      if (cancelled) return;
+      if (!appService?.isOnlineCatalogsAccessible) return;
+      const store = useCustomOPDSStore.getState();
+      if (store.getAvailableCatalogs().length > 0) return;
+      if (
+        typeof window !== 'undefined' &&
+        window.localStorage?.getItem(BOIGHAR_SEEDED_KEY) === '1'
+      ) {
+        return;
+      }
+      store.addCatalog({ ...OUR_BOIGHAR_CATALOG });
+      try {
+        window.localStorage?.setItem(BOIGHAR_SEEDED_KEY, '1');
+      } catch {
+        // Storage unavailable — the next mount re-checks; harmless.
+      }
+      await store.saveCustomOPDSCatalogs(envConfig);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [envConfig, appService]);
 
   // Surface the latest store state into the local mirror used by
   // subscriptions / dialog rendering. Goes through getAvailableCatalogs so
@@ -586,14 +593,6 @@ export function CatalogManager({ inSubPage = false }: CatalogManagerProps = {}) 
     });
     setEditingCatalogId(catalog.id);
     setShowAddDialog(true);
-  };
-
-  const handleAddPopularCatalog = (popularCatalog: OPDSCatalog) => {
-    if (catalogs.some((c) => c.url === popularCatalog.url)) {
-      return;
-    }
-    useCustomOPDSStore.getState().addCatalog({ ...popularCatalog });
-    persistMutation();
   };
 
   const handleRemoveCatalog = (id: string) => {
@@ -746,52 +745,8 @@ export function CatalogManager({ inSubPage = false }: CatalogManagerProps = {}) 
         )}
       </section>
 
-      {/* Popular Catalogs */}
-      <section className={clsx('text-base', popularCatalogs.length === 0 && 'hidden')}>
-        <SectionTitle className='mb-3'>{_('Popular Catalogs')}</SectionTitle>
-        <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
-          {popularCatalogs.map((catalog) => (
-            <div
-              key={catalog.id}
-              className='card eink-bordered bg-base-100 border-base-200 flex flex-col border'
-            >
-              <div className='flex flex-1 flex-col gap-2.5 p-4'>
-                <h4>
-                  <button
-                    type='button'
-                    onClick={() => handleOpenCatalog(catalog)}
-                    className='flex w-full min-w-0 items-center gap-1.5 rounded-xs text-start text-sm font-semibold transition-colors duration-150 hover:underline focus-visible:underline focus-visible:outline-hidden'
-                  >
-                    {catalog.icon && <span className='shrink-0'>{catalog.icon}</span>}
-                    <span className='truncate'>{catalog.name}</span>
-                  </button>
-                </h4>
-                {catalog.description && (
-                  <p className='text-base-content/70 line-clamp-2 text-xs leading-relaxed'>
-                    {catalog.description}
-                  </p>
-                )}
-                <div className='border-base-200 mt-auto flex items-center justify-end gap-1 border-t pt-3'>
-                  <button
-                    onClick={() => handleAddPopularCatalog(catalog)}
-                    className='hover:bg-base-200 focus-visible:ring-base-content/15 inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2'
-                  >
-                    <IoAdd className='h-4 w-4' />
-                    {_('Add')}
-                  </button>
-                  <button
-                    onClick={() => handleOpenCatalog(catalog)}
-                    className='hover:bg-base-200 focus-visible:ring-base-content/15 inline-flex items-center gap-0.5 rounded-md px-2 py-1 text-xs font-medium transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2'
-                  >
-                    {_('Browse')}
-                    <MdChevronRight className='h-4 w-4' />
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
+      {/* Catalogue Guide */}
+      <CatalogGuide />
 
       {/* Add/Edit Catalog Dialog */}
       {showAddDialog && (

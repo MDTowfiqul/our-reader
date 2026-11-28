@@ -20,8 +20,10 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
 }));
 
+const mockAppService = { isOnlineCatalogsAccessible: false };
+
 vi.mock('@/context/EnvContext', () => ({
-  useEnv: () => ({ envConfig: {}, appService: { isOnlineCatalogsAccessible: false } }),
+  useEnv: () => ({ envConfig: {}, appService: mockAppService }),
 }));
 
 vi.mock('@/services/opds', () => ({
@@ -66,12 +68,17 @@ const autoDownloadToggle = () => screen.getByRole('checkbox', { name: 'Auto-down
 beforeEach(() => {
   vi.clearAllMocks();
   vi.useFakeTimers({ shouldAdvanceTime: true });
+  mockAppService.isOnlineCatalogsAccessible = false;
+  window.localStorage.clear();
+  window.history.pushState({}, '', '/');
 });
 
 afterEach(() => {
   vi.useRealTimers();
   cleanup();
   vi.restoreAllMocks();
+  window.localStorage.clear();
+  window.history.pushState({}, '', '/');
 });
 
 describe('CatalogManager auto-download confirmation (#5746)', () => {
@@ -168,5 +175,78 @@ describe('CatalogManager drag-to-reorder (#5746)', () => {
     render(<CatalogManager />);
 
     expect(screen.queryByLabelText('Drag to reorder')).toBeNull();
+  });
+});
+
+describe('CatalogManager Islamic-only defaults + catalogue guide (round 5)', () => {
+  test('lists no popular catalogs — Gutenberg, Standard Ebooks, ManyBooks, Unglue.it are gone', () => {
+    seed([makeCatalog({})]);
+    render(<CatalogManager />);
+
+    expect(screen.queryByText('Popular Catalogs')).toBeNull();
+    expect(screen.queryByText('Project Gutenberg')).toBeNull();
+    expect(screen.queryByText('Standard Ebooks')).toBeNull();
+    expect(screen.queryByText('ManyBooks')).toBeNull();
+    expect(screen.queryByText('Unglue.it')).toBeNull();
+    // Adding a catalogue by hand still works.
+    expect(screen.getByRole('button', { name: 'Add Catalog' })).toBeTruthy();
+  });
+
+  test('seeds Our Boighar as the only default catalogue on a fresh install', async () => {
+    mockAppService.isOnlineCatalogsAccessible = true;
+    seed([]);
+    render(<CatalogManager />);
+
+    await waitFor(() =>
+      expect(
+        useCustomOPDSStore
+          .getState()
+          .getAvailableCatalogs()
+          .map((c) => c.name),
+      ).toEqual(['Our Boighar']),
+    );
+    expect(useCustomOPDSStore.getState().getAvailableCatalogs()[0]!.url).toBe(
+      'https://mdtowfiqul.github.io/our-boighar/opds/catalog.xml',
+    );
+  });
+
+  test('never re-seeds Our Boighar after the user deleted every catalogue', async () => {
+    mockAppService.isOnlineCatalogsAccessible = true;
+    window.localStorage.setItem('our-reader:boighar-catalog-seeded', '1');
+    seed([]);
+    render(<CatalogManager />);
+
+    // Let the mount effects settle; the list must stay empty.
+    await waitFor(() => expect(screen.getByText('No catalogs yet')).toBeTruthy());
+    expect(useCustomOPDSStore.getState().getAvailableCatalogs()).toEqual([]);
+  });
+
+  test('shows the catalogue guide, collapsed by default', () => {
+    seed([makeCatalog({})]);
+    render(<CatalogManager />);
+
+    expect(screen.getByRole('button', { name: /Catalogue Guide/ })).toBeTruthy();
+    expect(screen.queryByText('What is a catalogue?')).toBeNull();
+  });
+
+  test('expanding the guide shows the bilingual how-to', () => {
+    seed([makeCatalog({})]);
+    render(<CatalogManager />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Catalogue Guide/ }));
+
+    expect(screen.getByText('What is a catalogue?')).toBeTruthy();
+    expect(screen.getByText('How catalogues work')).toBeTruthy();
+    expect(screen.getByText('How to add a catalogue')).toBeTruthy();
+    expect(screen.getByText(/ক্যাটালগ হলো একটি অনলাইন বইয়ের লাইব্রেরি/)).toBeTruthy();
+    expect(screen.getByText(/Our Boighar হলো Our Reader-এর নিজস্ব ইসলামিক লাইব্রেরি/)).toBeTruthy();
+  });
+
+  test('?guide=true opens the guide expanded (new-user button deep link)', () => {
+    window.history.pushState({}, '', '/library?opds=true&guide=true');
+    seed([makeCatalog({})]);
+    render(<CatalogManager />);
+
+    expect(screen.getByText('What is a catalogue?')).toBeTruthy();
   });
 });

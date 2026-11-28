@@ -20,6 +20,8 @@ interface CachedImageProps {
   cacheVersion?: string;
   onGenerateCachedImageUrl: (url: string, cacheVersion?: string) => Promise<string>;
   fallback?: React.ReactNode;
+  /** Called when the image fails to load (so the caller can offer a fallback action). */
+  onError?: (error: Error) => void;
 }
 
 const imageUrlCache = new Map<string, string>();
@@ -40,6 +42,7 @@ const CachedImageComponent = ({
   cacheVersion,
   onGenerateCachedImageUrl,
   fallback,
+  onError,
 }: CachedImageProps) => {
   const [cachedUrl, setCachedUrl] = useState<string | null>(() => {
     return src ? imageUrlCache.get(toCacheKey(src, cacheVersion)) || null : null;
@@ -93,8 +96,10 @@ const CachedImageComponent = ({
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err : new Error('Failed to load image'));
+          const error = err instanceof Error ? err : new Error('Failed to load image');
+          setError(error);
           setLoading(false);
+          onError?.(error);
         }
       }
     };
@@ -135,7 +140,20 @@ const CachedImageComponent = ({
   }
 
   if (fill) {
-    return <Image src={cachedUrl} alt={alt} fill className={className} sizes={sizes} />;
+    return (
+      <Image
+        src={cachedUrl}
+        alt={alt}
+        fill
+        className={className}
+        sizes={sizes}
+        onError={() => {
+          const error = new Error('Failed to load image');
+          setError(error);
+          onError?.(error);
+        }}
+      />
+    );
   }
 
   return (
@@ -146,6 +164,11 @@ const CachedImageComponent = ({
       height={height}
       className={className}
       sizes={sizes}
+      onError={() => {
+        const error = new Error('Failed to load image');
+        setError(error);
+        onError?.(error);
+      }}
     />
   );
 };
@@ -159,7 +182,12 @@ const arePropsEqual = (prevProps: CachedImageProps, nextProps: CachedImageProps)
     prevProps.sizes === nextProps.sizes &&
     prevProps.width === nextProps.width &&
     prevProps.height === nextProps.height &&
-    prevProps.cacheVersion === nextProps.cacheVersion
+    prevProps.cacheVersion === nextProps.cacheVersion &&
+    prevProps.onError === nextProps.onError &&
+    // Callers memoize the fallback element, so reference equality is
+    // meaningful: a regenerated generated-cover produces a new element
+    // and must re-render instead of showing the stale one.
+    prevProps.fallback === nextProps.fallback
   );
 };
 
