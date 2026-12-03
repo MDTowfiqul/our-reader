@@ -247,6 +247,7 @@ const ImportNovelDialog: React.FC<ImportNovelDialogProps> = ({ isOpen, onClose, 
             </p>
             <input
               type='url'
+              aria-label={_('Web novel URL')}
               autoFocus
               className='input eink-bordered placeholder:text-base-content/35 w-full'
               placeholder='https://example.com/novel'

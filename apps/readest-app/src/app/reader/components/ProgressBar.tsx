@@ -300,6 +300,19 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
   // band, sticky-bar band, vertical side column).
   const hasFooterContent = stickyBarActive || footerInfoVisible(viewSettings);
   const stripTappable = hasFooterContent && (isVertical || footerReservesBand(viewSettings));
+
+  // Keyboard equivalent of the strip tap below (#5293): Enter/Space toggles
+  // the same `dismissed` state, so the footer info can be hidden and shown
+  // back without a mouse. Only when the strip is the tap target — in
+  // scrolled mode the pills carry this instead. stopPropagation keeps the
+  // global shortcuts (Enter toggles the toolbar, Space turns the page) from
+  // firing as well.
+  const handleStripKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    e.stopPropagation();
+    setDismissed((prev) => !prev);
+  };
   // The sticky bar reserves the band again, so `auto` needs no pill there; a
   // color the reader chose still paints, since they asked to see it (#5938).
   const chip = getChromeChip(viewSettings, 'footer', {
@@ -415,10 +428,14 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
       }}
     >
       <div
-        aria-hidden='true'
+        role={stripTappable ? 'button' : undefined}
+        aria-hidden={stripTappable ? undefined : true}
+        aria-label={stripTappable ? _('Toggle footer information') : undefined}
+        tabIndex={stripTappable ? 0 : -1}
         onClick={hasFooterContent ? () => setDismissed((prev) => !prev) : undefined}
+        onKeyDown={stripTappable ? handleStripKeyDown : undefined}
         className={clsx(
-          'progress-strip flex items-center',
+          'progress-strip flex items-center visible-focus-inset-2',
           stripTappable && 'pointer-events-auto cursor-pointer',
           dismissed && 'opacity-0',
           !isEink && 'transition-opacity duration-300',

@@ -131,6 +131,7 @@ const TaggingModal: React.FC<TaggingModalProps> = ({
           <div className='mt-4 flex items-center gap-2'>
             <input
               type='text'
+              aria-label={_('Tag name')}
               ref={editorRef}
               value={newTagName}
               placeholder={_('Tag name')}

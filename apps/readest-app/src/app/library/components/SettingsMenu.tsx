@@ -348,7 +348,9 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
               Icon={syncStatus.needsSignIn || syncStatus.failed ? MdSyncProblem : MdSync}
               labelClass='ps-2 pe-1 mx-0!'
               iconClassName={
-                (user && isSyncing) || syncStatus.syncing ? 'animate-reverse-spin' : ''
+                (user && isSyncing) || syncStatus.syncing
+                  ? 'animate-reverse-spin motion-reduce:animate-none'
+                  : ''
               }
               onClick={handleSyncLibrary}
               description={

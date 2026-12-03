@@ -570,7 +570,9 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
         }
         Icon={syncStatus.needsSignIn || syncStatus.failed ? MdSyncProblem : MdSync}
         iconClassName={
-          syncStatus.syncing || (user && viewState?.syncing) ? 'animate-reverse-spin' : ''
+          syncStatus.syncing || (user && viewState?.syncing)
+            ? 'animate-reverse-spin motion-reduce:animate-none'
+            : ''
         }
         onClick={handleSync}
         siblings={

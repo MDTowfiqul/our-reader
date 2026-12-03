@@ -251,6 +251,7 @@ const AnnotationsToolbar: React.FC<AnnotationsToolbarProps> = ({
           <input
             ref={searchInputRef}
             type='text'
+            aria-label={_('Search annotations...')}
             value={searchInput}
             spellCheck={false}
             dir='auto'
