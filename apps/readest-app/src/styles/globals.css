@@ -1498,25 +1498,37 @@
 
   /*
    * Suppress the daisyUI / browser focus ring on text inputs and
-   * textareas. The element's own border (daisyUI's default input border)
-   * already conveys focus via color shift, so the additional outer ring
-   * was visually redundant and read as a "double border". Buttons keep
-   * their focus ring for accessibility — only typed-in surfaces lose it.
+   * textareas for pointer focus only. The element's own border
+   * (daisyUI's default input border) already conveys focus via color
+   * shift, so the additional outer ring was visually redundant and read
+   * as a "double border". Keyboard focus keeps a visible ring (below):
+   * :focus-visible is excluded from this rule, and the rule below
+   * re-asserts it with !important so it wins over this :focus rule,
+   * which also matches keyboard-focused elements. Buttons keep their
+   * focus ring for accessibility — only typed-in surfaces lose it on
+   * pointer focus.
    */
   input:not([type='checkbox']):not([type='radio']):not([type='range']):focus,
-  input:not([type='checkbox']):not([type='radio']):not([type='range']):focus-visible,
   input:not([type='checkbox']):not([type='radio']):not([type='range']):focus-within,
   textarea:focus,
-  textarea:focus-visible,
   textarea:focus-within,
   .input:focus,
-  .input:focus-visible,
   .input:focus-within,
   .textarea:focus,
-  .textarea:focus-visible,
   .textarea:focus-within {
     outline: none !important;
     box-shadow: none !important;
+  }
+
+  /* Keyboard focus on text inputs and textareas: same blue as the
+     .visible-focus-inset-2 ring used on book tiles and reader nav
+     buttons, so keyboard users can always see where focus is. */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):focus-visible,
+  textarea:focus-visible,
+  .input:focus-visible,
+  .textarea:focus-visible {
+    outline: 2px solid #6396e7 !important;
+    outline-offset: 1px;
   }
 
   /* A captured or View Transition curl/slide snapshot already contains the
@@ -1620,6 +1632,30 @@
   }
   [data-eink='true'] .animate-localsend-pop-in {
     animation: none;
+  }
+
+  /* Reduced motion: disable every remaining transition/animation defined
+     in this file. View transitions (simpler 0.15s fade) and the LocalSend
+     ripple/pop-in already have their own `prefers-reduced-motion: reduce`
+     blocks above and are intentionally left untouched here. The blinking
+     PIN cursor renders solid (its natural opacity) with no animation. */
+  @media (prefers-reduced-motion: reduce) {
+    .hover-bar-anim:hover ~ .foliate-viewer,
+    .animate-reverse-spin,
+    .settings-highlight,
+    .animate-spin-cw,
+    .animate-spin-ccw,
+    .animate-shake,
+    .animate-pin-shake,
+    .animate-pin-cursor-blink {
+      animation: none !important;
+    }
+
+    .search-bar,
+    .drag-over,
+    #atmosphere-overlay {
+      transition: none !important;
+    }
   }
 }
 

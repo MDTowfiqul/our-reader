@@ -101,7 +101,7 @@ const PageNavigationButtons: React.FC<PageNavigationButtonsProps> = ({
         <button
           onClick={handleGoLeftSection}
           className={clsx(
-            'flex items-center justify-center focus:outline-hidden',
+            'flex items-center justify-center visible-focus-inset-2',
             navigationButtonSize,
           )}
           aria-hidden={false}
@@ -122,7 +122,7 @@ const PageNavigationButtons: React.FC<PageNavigationButtonsProps> = ({
         <button
           onClick={handleGoLeftPage}
           className={clsx(
-            'flex items-center justify-center focus:outline-hidden',
+            'flex items-center justify-center visible-focus-inset-2',
             navigationButtonSize,
           )}
           aria-hidden={false}
@@ -153,7 +153,7 @@ const PageNavigationButtons: React.FC<PageNavigationButtonsProps> = ({
         <button
           onClick={handleGoRightPage}
           className={clsx(
-            'flex items-center justify-center focus:outline-hidden',
+            'flex items-center justify-center visible-focus-inset-2',
             navigationButtonSize,
           )}
           aria-hidden={false}
@@ -174,7 +174,7 @@ const PageNavigationButtons: React.FC<PageNavigationButtonsProps> = ({
         <button
           onClick={handleGoRightSection}
           className={clsx(
-            'flex items-center justify-center focus:outline-hidden',
+            'flex items-center justify-center visible-focus-inset-2',
             navigationButtonSize,
           )}
           aria-hidden={false}

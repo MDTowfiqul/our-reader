@@ -121,6 +121,7 @@ const SearchBar: React.FC<SearchBarProps> = ({
         <input
           ref={inputRef}
           type='text'
+          aria-label={_('Search excerpts...')}
           value={searchTerm}
           spellCheck={false}
           onChange={handleInputChange}

@@ -169,6 +169,7 @@ const BookChat: React.FC<BookChatProps> = ({ bookKey }) => {
       <div className='flex shrink-0 items-end gap-2'>
         <input
           type='text'
+          aria-label={_('Ask the book anything…')}
           className='input input-sm eink-bordered min-w-0 flex-1 rounded-full'
           value={input}
           onChange={(e) => setInput(e.target.value)}

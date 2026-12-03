@@ -141,6 +141,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
             </div>
             <input
               type='text'
+              aria-label={_('Search Books')}
               value={searchQuery}
               placeholder={
                 searchTarget === 'text'

@@ -112,6 +112,19 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
     if (!isOpen) setHoveredBookKey('');
   };
 
+  // Keyboard equivalent of the hover strip below: Enter/Space toggles the
+  // same `hoveredBookKey` the pointer handlers set, so the header/footer can
+  // be shown and hidden without a mouse. The global Enter shortcut
+  // (`onToggleToolbar`) only targets the sidebar book, so the strip toggles
+  // its own book; stopPropagation keeps the global handler from toggling it
+  // straight back, and Space must not turn the page.
+  const handleTriggerKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    e.stopPropagation();
+    setHoveredBookKey(hoveredBookKey === bookKey ? '' : bookKey);
+  };
+
   const handleAnnotationQuickActionSelect = (action: AnnotationToolType | null) => {
     if (viewSettings?.annotationQuickAction === action) action = null;
     saveViewSettings(envConfig, bookKey, 'annotationQuickAction', action, false, true);
@@ -201,14 +214,16 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
         block a selection (#4977).
       */}
       <div
-        role='none'
-        tabIndex={-1}
+        role='button'
+        tabIndex={0}
+        aria-label={_('Toggle Toolbar')}
         className={clsx(
-          'absolute top-0 z-10 w-full',
+          'absolute top-0 z-10 w-full visible-focus-inset-2',
           isMobile || pointerInDoc ? 'pointer-events-none' : 'pointer-events-auto',
         )}
         style={{ height: `${triggerHeight}px` }}
         onClick={() => setHoveredBookKey(bookKey)}
+        onKeyDown={handleTriggerKeyDown}
         onMouseEnter={() => !appService?.isMobile && setHoveredBookKey(bookKey)}
         onTouchStart={() => !appService?.isMobile && setHoveredBookKey(bookKey)}
         // A pointer that crosses the strip straight into the book never enters

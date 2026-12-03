@@ -348,6 +348,13 @@ const SearchBar: React.FC<SearchBarProps> = ({ isVisible, bookKey, onHideSearchB
         <input
           ref={inputRef}
           type='text'
+          aria-label={
+            searchMode === 'regex'
+              ? _('Search with regex')
+              : searchMode === 'nearby-words'
+                ? _('Words to find near each other')
+                : _('Search...')
+          }
           value={searchTerm}
           spellCheck={false}
           onChange={handleInputChange}

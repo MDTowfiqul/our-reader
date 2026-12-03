@@ -90,6 +90,19 @@ const SectionInfo: React.FC<SectionInfoProps> = ({
     setHoveredBookKey(bookKey);
   };
 
+  // Keyboard equivalent of the section band below: Enter/Space toggles the
+  // same `hoveredBookKey` the pointer handler sets, so the header/footer can
+  // be shown and hidden without a mouse. The global Enter shortcut
+  // (`onToggleToolbar`) only targets the sidebar book, so the band toggles
+  // its own book; stopPropagation keeps the global handler from toggling it
+  // straight back, and Space must not turn the page.
+  const handleSectionKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    e.stopPropagation();
+    setHoveredBookKey(hoveredBookKey === bookKey ? '' : bookKey);
+  };
+
   return (
     <>
       <div
@@ -115,7 +128,7 @@ const SectionInfo: React.FC<SectionInfoProps> = ({
       />
       <div
         className={clsx(
-          'sectioninfo absolute flex items-center overflow-hidden font-sans',
+          'sectioninfo absolute flex items-center overflow-hidden font-sans visible-focus-inset-2',
           // A lifted band overlaps the notch mask (z-10) and must win as the
           // later sibling — z-auto would lose to any positive z. Only when
           // lifted: an unconditional z-10 also covers the desktop HeaderBar
@@ -130,9 +143,11 @@ const SectionInfo: React.FC<SectionInfoProps> = ({
           isVertical ? 'writing-vertical-rl max-h-[85%]' : 'top-0',
           hidden && 'invisible',
         )}
-        role='none'
-        tabIndex={-1}
+        role='button'
+        tabIndex={0}
+        aria-label={_('Toggle Toolbar')}
         onClick={handleSectionClick}
+        onKeyDown={handleSectionKeyDown}
         {...getBookDataAttributes(bookData?.book?.title, bookData?.book?.metadata)}
         style={{
           fontSize: `${fontSize}px`,
